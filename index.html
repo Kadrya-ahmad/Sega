@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0, touch-action: manipulation">
+    <title>لعبة سيجا</title>
+    <style>
+        :root {
+            --bg: #0f0f1a;
+            --surface: #1a1a2e;
+            --surface2: #222238;
+            --gold: #f0c040;
+            --p1: #ff4757;
+            --p1glow: #ff6b81;
+            --p2: #3742fa;
+            --p2glow: #5352ed;
+            --text: #e8e8e8;
+            --text2: #aaa;
+            --radius: 14px;
+            --shadow: 0 8px 32px rgba(0,0,0,0.4);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: var(--bg);
+            background-image: 
+                radial-gradient(ellipse at 20% 50%, rgba(255,71,87,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 50%, rgba(55,66,250,0.08) 0%, transparent 50%);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            padding: 10px;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 440px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .game-header { text-align: center; width: 100%; }
+
+        .game-title {
+            color: var(--gold);
+            font-size: 2.6rem;
+            font-weight: 900;
+            letter-spacing: 8px;
+            text-shadow: 0 0 30px rgba(240,192,64,0.5), 0 4px 8px rgba(0,0,0,0.5);
+            animation: titleGlow 3s ease-in-out infinite;
+        }
+
+        @keyframes titleGlow {
+            0%, 100% { text-shadow: 0 0 20px rgba(240,192,64,0.4), 0 4px 8px rgba(0,0,0,0.5); }
+            50% { text-shadow: 0 0 40px rgba(240,192,64,0.8), 0 0 60px rgba(240,192,64,0.3), 0 4px 8px rgba(0,0,0,0.5); }
+        }
+
+        .card {
+            background: var(--surface);
+            border-radius: var(--radius);
+            padding: 14px;
+            border: 1px solid rgba(255,255,255,0.08);
+            box-shadow: var(--shadow);
+            width: 100%;
+            backdrop-filter: blur(10px);
+        }
+
+        .stats-row {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            color: var(--text2);
+            font-size: 0.82rem;
+            font-weight: 500;
+        }
+
+        .players-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .player-card {
+            flex: 1;
+            text-align: center;
+            padding: 12px 8px;
+            border-radius: 12px;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            background: var(--surface2);
+            border: 2px solid transparent;
+        }
+
+        .player-card.p1 { border-color: rgba(255,71,87,0.3); }
+        .player-card.p2 { border-color: rgba(55,66,250,0.3); }
+
+        .player-card.active {
+            transform: scale(1.04);
+            box-shadow: 0 0 25px rgba(255,255,255,0.1);
+            z-index: 1;
+        }
+
+        .player-card.active.p1 {
+            border-color: var(--p1);
+            box-shadow: 0 0 30px rgba(255,71,87,0.3);
+        }
+
+        .player-card.active.p2 {
+            border-color: var(--p2);
+            box-shadow: 0 0 30px rgba(55,66,250,0.3);
+        }
+
+        .player-emoji {
+            font-size: 2rem;
+            display: block;
+            margin-bottom: 4px;
+            transition: transform 0.3s ease;
+        }
+
+        .player-card.active .player-emoji {
+            animation: bounceEmoji 0.6s ease infinite;
+        }
+
+        @keyframes bounceEmoji {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+
+        .player-name { font-weight: 700; font-size: 1rem; color: var(--text); }
+        .player-pieces { font-size: 0.8rem; color: var(--text2); margin-top: 2px; }
+
+        .center-status { text-align: center; min-width: 90px; }
+        .phase-text { font-weight: 700; color: var(--gold); font-size: 0.95rem; }
+        .turn-text { color: var(--text2); font-size: 0.8rem; margin-top: 2px; }
+
+        .board-wrapper {
+            width: 100%;
+            max-width: 380px;
+            aspect-ratio: 1;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 7px;
+            width: 100%;
+            height: 100%;
+            background: var(--surface2);
+            padding: 10px;
+            border-radius: 18px;
+            border: 2px solid rgba(255,255,255,0.1);
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            background: rgba(255,255,255,0.06);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            border: 2px solid transparent;
+        }
+
+        .cell:active:not(.blocked) { transform: scale(0.9); }
+
+        .cell.blocked {
+            background: rgba(255,0,0,0.08);
+            border-color: rgba(255,0,0,0.2);
+            cursor: not-allowed;
+        }
+
+        .cell.blocked::after {
+            content: '✕';
+            position: absolute;
+            font-size: 1.6rem;
+            color: rgba(255,0,0,0.25);
+            font-weight: bold;
+            pointer-events: none;
+        }
+
+        .cell.valid-move {
+            background: rgba(46,213,115,0.25);
+            border-color: rgba(46,213,115,0.5);
+            animation: validPulse 1.5s ease-in-out infinite;
+            cursor: pointer;
+        }
+
+        @keyframes validPulse {
+            0%, 100% { box-shadow: 0 0 8px rgba(46,213,115,0.2); }
+            50% { box-shadow: 0 0 20px rgba(46,213,115,0.5); }
+        }
+
+        .cell.selected {
+            background: rgba(240,192,64,0.3);
+            border-color: var(--gold);
+            box-shadow: 0 0 25px rgba(240,192,64,0.6);
+            animation: selectedPulse 0.8s ease-in-out infinite;
+        }
+
+        @keyframes selectedPulse {
+            0%, 100% { box-shadow: 0 0 15px rgba(240,192,64,0.4); }
+            50% { box-shadow: 0 0 35px rgba(240,192,64,0.8); }
+        }
+
+        .cell.available-cell {
+            background: rgba(255,255,255,0.1);
+            border: 2px dashed rgba(255,255,255,0.25);
+            animation: availPulse 2.5s ease-in-out infinite;
+        }
+
+        .cell.available-cell::after {
+            content: '+';
+            position: absolute;
+            font-size: 1.6rem;
+            color: rgba(255,255,255,0.2);
+            font-weight: 300;
+            pointer-events: none;
+        }
+
+        @keyframes availPulse {
+            0%, 100% { border-color: rgba(255,255,255,0.2); }
+            50% { border-color: rgba(255,255,255,0.4); }
+        }
+
+        .cell.own-piece { cursor: pointer; }
+
+        .piece {
+            width: 70%;
+            height: 70%;
+            border-radius: 50%;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+
+        .piece.player1 {
+            background: radial-gradient(circle at 35% 30%, #ff6b81, #c0392b 80%, #8b0000);
+            border: 3px solid #ff4757;
+            box-shadow: 0 6px 16px rgba(255,71,87,0.5), inset 0 2px 4px rgba(255,255,255,0.3), 0 0 20px rgba(255,71,87,0.2);
+        }
+
+        .piece.player2 {
+            background: radial-gradient(circle at 35% 30%, #5352ed, #1a1a8f 80%, #0a0a50);
+            border: 3px solid #3742fa;
+            box-shadow: 0 6px 16px rgba(55,66,250,0.5), inset 0 2px 4px rgba(255,255,255,0.3), 0 0 20px rgba(55,66,250,0.2);
+        }
+
+        .cell.own-piece .piece { animation: pieceFloat 2s ease-in-out infinite; }
+
+        @keyframes pieceFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-3px); }
+        }
+
+        .actions-row {
+            display: flex;
+            gap: 8px;
+            width: 100%;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 13px 16px;
+            border: none;
+            border-radius: 25px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            letter-spacing: 0.5px;
+            font-family: inherit;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        .btn:active { transform: scale(0.94); }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+        .btn-undo { background: linear-gradient(135deg, #555, #333); color: white; }
+        .btn-restart { background: linear-gradient(135deg, #e67e22, #d35400); color: white; }
+
+        .btn-end-turn {
+            background: linear-gradient(135deg, #2ed573, #1abc9c);
+            color: white;
+            font-size: 1.1rem;
+            padding: 16px;
+            letter-spacing: 2px;
+            animation: endTurnGlow 2s ease-in-out infinite;
+        }
+
+        @keyframes endTurnGlow {
+            0%, 100% { box-shadow: 0 4px 15px rgba(46,213,115,0.3); }
+            50% { box-shadow: 0 8px 30px rgba(46,213,115,0.6); }
+        }
+
+        .winner-msg {
+            color: var(--gold);
+            font-size: 1.3rem;
+            font-weight: 800;
+            text-align: center;
+            min-height: 35px;
+            animation: winBounce 0.8s ease-in-out infinite;
+        }
+
+        @keyframes winBounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.06); }
+        }
+
+        .footer-credit {
+            text-align: center;
+            padding: 10px;
+            font-size: 0.78rem;
+            color: rgba(255,255,255,0.5);
+            letter-spacing: 1.5px;
+            font-weight: 400;
+        }
+
+        .footer-credit span {
+            background: linear-gradient(135deg, var(--gold), #e67e22);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 700;
+            font-size: 0.85rem;
+        }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.95);
+            color: white;
+            padding: 12px 28px;
+            border-radius: 30px;
+            font-size: 1rem;
+            font-weight: 600;
+            z-index: 1000;
+            pointer-events: none;
+            animation: toastIn 0.4s ease, toastOut 0.4s ease 2.2s forwards;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateX(-50%) translateY(-30px); }
+            to { opacity: 1; transform: translateX(-50%) translateY(0); }
+        }
+
+        @keyframes toastOut {
+            to { opacity: 0; transform: translateX(-50%) translateY(-30px); }
+        }
+
+        @media (max-width: 380px) {
+            .game-title { font-size: 2rem; letter-spacing: 4px; }
+            .board { gap: 4px; padding: 7px; }
+            .cell { border-radius: 7px; }
+            .piece { width: 64%; height: 64%; }
+            .btn { padding: 10px 12px; font-size: 0.8rem; }
+            .btn-end-turn { font-size: 1rem; padding: 14px; }
+            .player-emoji { font-size: 1.5rem; }
+            .player-name { font-size: 0.85rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <div class="game-header">
+            <h1 class="game-title">⚔️ سيجا ⚔️</h1>
+        </div>
+
+        <div class="card stats-row">
+            <span>🎯 المتأسرة: P1:<span id="cap1">0</span> | P2:<span id="cap2">0</span></span>
+            <span>📜 الحركات: <span id="moveCount">0</span></span>
+            <span>⏱️ <span id="timer">00:00</span></span>
+        </div>
+
+        <div class="card players-row">
+            <div class="player-card p1 active" id="player1-info">
+                <span class="player-emoji">🔥</span>
+                <div class="player-name">اللاعب الأول</div>
+                <div class="player-pieces">القطع: <span id="player1-pieces">12</span></div>
+            </div>
+            <div class="center-status">
+                <div class="phase-text" id="phase-display">مرحلة الرص</div>
+                <div class="turn-text" id="turn-display">دورك يا لاعب 1</div>
+            </div>
+            <div class="player-card p2" id="player2-info">
+                <span class="player-emoji">💧</span>
+                <div class="player-name">اللاعب التاني</div>
+                <div class="player-pieces">القطع: <span id="player2-pieces">12</span></div>
+            </div>
+        </div>
+
+        <div class="board-wrapper">
+            <div class="board" id="board"></div>
+        </div>
+
+        <!-- زر إنهاء الدور - كبير وواضح -->
+        <button class="btn btn-end-turn" id="end-turn-btn" style="display:none;">⏭️ إنهاء الدور</button>
+
+        <!-- صف الأزرار: تراجع + من جديد -->
+        <div class="actions-row">
+            <button class="btn btn-undo" id="undo-btn" disabled>↩️ تراجع</button>
+            <button class="btn btn-restart" id="restart-btn">🔄 من جديد</button>
+        </div>
+
+        <div class="winner-msg" id="message"></div>
+        
+        <div class="footer-credit">© 2025 <span>أحمد حسن</span> — جميع الحقوق محفوظة</div>
+    </div>
+
+    <script>
+        var Sound = {
+            enabled: true,
+            ctx: null,
+            init: function() {
+                try { this.ctx = new(window.AudioContext || window.webkitAudioContext)(); } catch (e) { this.enabled = false; }
+            },
+            play: function(f, d, t) {
+                if (!this.enabled || !this.ctx) return;
+                try {
+                    var o = this.ctx.createOscillator();
+                    var g = this.ctx.createGain();
+                    o.connect(g);
+                    g.connect(this.ctx.destination);
+                    o.frequency.value = f;
+                    o.type = t || 'sine';
+                    g.gain.setValueAtTime(0.25, this.ctx.currentTime);
+                    g.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + d);
+                    o.start(this.ctx.currentTime);
+                    o.stop(this.ctx.currentTime + d);
+                } catch (e) {}
+            },
+            place: function() { this.play(600, 0.08, 'square'); },
+            move: function() { this.play(400, 0.12, 'triangle'); },
+            capture: function() { this.play(300, 0.15, 'sawtooth'); this.play(180, 0.25, 'sawtooth'); },
+            win: function() {
+                var s = this;
+                [523, 659, 784, 1047].forEach(function(n, i) {
+                    setTimeout(function() { s.play(n, 0.3, 'sine'); }, i * 150);
+                });
+            }
+        };
+        Sound.init();
+
+        function toast(msg) {
+            var t = document.createElement('div');
+            t.className = 'toast';
+            t.textContent = msg;
+            document.body.appendChild(t);
+            setTimeout(function() { if (t.parentNode) t.remove(); }, 2600);
+        }
+
+        var G = {
+            board: [],
+            turn: 'player1',
+            phase: 'placing',
+            toPlace: { player1: 12, player2: 12 },
+            onBoard: { player1: 0, player2: 0 },
+            captured: { player1: 0, player2: 0 },
+            sel: null,
+            moves: [],
+            winner: null,
+            over: false,
+            history: [],
+            placeCount: 0,
+            justCaptured: false,
+            movesWithoutCapture: 0,
+            totalMoves: 0,
+            startTime: Date.now(),
+            timerInterval: null
+        };
+
+        var boardEl = document.getElementById('board');
+        var phaseDisp = document.getElementById('phase-display');
+        var turnDisp = document.getElementById('turn-display');
+        var p1Pieces = document.getElementById('player1-pieces');
+        var p2Pieces = document.getElementById('player2-pieces');
+        var cap1El = document.getElementById('cap1');
+        var cap2El = document.getElementById('cap2');
+        var moveCountEl = document.getElementById('moveCount');
+        var timerEl = document.getElementById('timer');
+        var msgEl = document.getElementById('message');
+        var restartBtn = document.getElementById('restart-btn');
+        var undoBtn = document.getElementById('undo-btn');
+        var endTurnBtn = document.getElementById('end-turn-btn');
+        var p1Info = document.getElementById('player1-info');
+        var p2Info = document.getElementById('player2-info');
+
+        function init() {
+            clearInterval(G.timerInterval);
+            G.board = [];
+            for (var i = 0; i < 5; i++) G.board[i] = [null, null, null, null, null];
+            G.turn = 'player1';
+            G.phase = 'placing';
+            G.toPlace = { player1: 12, player2: 12 };
+            G.onBoard = { player1: 0, player2: 0 };
+            G.captured = { player1: 0, player2: 0 };
+            G.sel = null;
+            G.moves = [];
+            G.winner = null;
+            G.over = false;
+            G.history = [];
+            G.placeCount = 0;
+            G.justCaptured = false;
+            G.movesWithoutCapture = 0;
+            G.totalMoves = 0;
+            G.startTime = Date.now();
+            msgEl.textContent = '';
+            undoBtn.disabled = true;
+            endTurnBtn.style.display = 'none';
+            startMainTimer();
+            updateUI();
+            render();
+            toast('🎮 لعبة جديدة!');
+        }
+
+        function startMainTimer() {
+            clearInterval(G.timerInterval);
+            G.timerInterval = setInterval(function() {
+                if (!G.over) {
+                    var e = Math.floor((Date.now() - G.startTime) / 1000);
+                    var m = Math.floor(e / 60).toString().padStart(2, '0');
+                    var s = (e % 60).toString().padStart(2, '0');
+                    timerEl.textContent = m + ':' + s;
+                }
+            }, 1000);
+        }
+
+        function render() {
+            boardEl.innerHTML = '';
+            for (var r = 0; r < 5; r++) {
+                for (var c = 0; c < 5; c++) {
+                    var cell = document.createElement('div');
+                    cell.className = 'cell';
+                    var piece = G.board[r][c];
+
+                    if (r === 2 && c === 2 && G.phase === 'placing') cell.classList.add('blocked');
+                    if (hasMove(r, c)) cell.classList.add('valid-move');
+                    if (G.sel && G.sel.r === r && G.sel.c === c) cell.classList.add('selected');
+                    if (G.phase === 'placing' && !piece && !(r === 2 && c === 2)) cell.classList.add('available-cell');
+                    if (G.phase === 'moving' && piece === G.turn) cell.classList.add('own-piece');
+
+                    if (piece) {
+                        var pd = document.createElement('div');
+                        pd.className = 'piece ' + piece;
+                        cell.appendChild(pd);
+                    }
+
+                    (function(rr, cc, cl) {
+                        cell.addEventListener('click', function() { click(rr, cc, cl); });
+                    })(r, c, cell);
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function hasMove(r, c) {
+            for (var i = 0; i < G.moves.length; i++) {
+                if (G.moves[i].r === r && G.moves[i].c === c) return true;
+            }
+            return false;
+        }
+
+        function click(r, c, cell) {
+            if (G.over) return;
+            if (G.phase === 'placing' && r === 2 && c === 2) return;
+
+            if (G.phase === 'placing') place(r, c);
+            else movePiece(r, c, G.board[r][c]);
+
+            render();
+            updateUI();
+            checkEnd();
+        }
+
+        function place(r, c) {
+            if (G.board[r][c] !== null) return;
+            G.history.push({ ph: 'place', r: r, c: c, p: G.turn });
+            G.board[r][c] = G.turn;
+            G.toPlace[G.turn]--;
+            G.onBoard[G.turn]++;
+            G.placeCount++;
+            Sound.place();
+
+            if (G.placeCount >= 2) {
+                G.placeCount = 0;
+                if (G.toPlace.player1 === 0 && G.toPlace.player2 === 0) {
+                    G.phase = 'moving';
+                    G.turn = 'player2';
+                    G.history = [];
+                    endTurnBtn.style.display = 'block';
+                    toast('⚔️ مرحلة التحريك!');
+                } else {
+                    G.turn = G.turn === 'player1' ? 'player2' : 'player1';
+                    toast('🔥 دور جديد');
+                }
+            }
+            undoBtn.disabled = G.history.length === 0;
+        }
+
+        function movePiece(r, c, piece) {
+            if (piece === G.turn && !hasMove(r, c)) {
+                G.sel = { r: r, c: c };
+                G.moves = getMoves(r, c);
+                return;
+            }
+            if (hasMove(r, c) && G.sel) {
+                doMove(r, c);
+                return;
+            }
+            G.sel = null;
+            G.moves = [];
+        }
+
+        function doMove(r, c) {
+            var fr = G.sel.r;
+            var fc = G.sel.c;
+            G.history.push({ ph: 'move', from: { r: fr, c: fc }, to: { r: r, c: c }, p: G.turn, cap: [] });
+            G.board[r][c] = G.turn;
+            G.board[fr][fc] = null;
+            G.totalMoves++;
+            Sound.move();
+
+            var cap = checkCap(r, c);
+            if (cap.length > 0) {
+                Sound.capture();
+                G.history[G.history.length - 1].cap = cap;
+                G.justCaptured = true;
+                G.sel = null;
+                G.moves = [];
+                G.movesWithoutCapture = 0;
+                toast('🍴 أكلت حبة!');
+                undoBtn.disabled = G.history.length === 0;
+                return;
+            }
+
+            G.sel = null;
+            G.moves = [];
+            G.justCaptured = false;
+            G.movesWithoutCapture++;
+            toast('✅ تم التحرك - اضغط إنهاء الدور');
+            undoBtn.disabled = G.history.length === 0;
+        }
+
+        function endTurn() {
+            if (G.phase !== 'moving') return;
+            if (G.justCaptured) {
+                G.justCaptured = false;
+            }
+            G.sel = null;
+            G.moves = [];
+            G.turn = G.turn === 'player1' ? 'player2' : 'player1';
+            G.movesWithoutCapture = 0;
+            toast('🔥 دور جديد');
+            undoBtn.disabled = G.history.length === 0;
+            render();
+            updateUI();
+            checkEnd();
+        }
+
+        function getMoves(r, c) {
+            var m = [];
+            var d = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+            for (var i = 0; i < d.length; i++) {
+                var nr = r + d[i][0];
+                var nc = c + d[i][1];
+                if (nr >= 0 && nr < 5 && nc >= 0 && nc < 5 && G.board[nr][nc] === null) {
+                    m.push({ r: nr, c: nc });
+                }
+            }
+            return m;
+        }
+
+        function checkCap(r, c) {
+            var player = G.turn;
+            var opp = player === 'player1' ? 'player2' : 'player1';
+            var cap = [];
+            var d = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+            for (var i = 0; i < d.length; i++) {
+                var dr = d[i][0];
+                var dc = d[i][1];
+                var ar = r + dr;
+                var ac = c + dc;
+                var or = r + 2 * dr;
+                var oc = c + 2 * dc;
+                if (ar >= 0 && ar < 5 && ac >= 0 && ac < 5 && or >= 0 && or < 5 && oc >= 0 && oc < 5) {
+                    if (G.board[ar][ac] === opp && G.board[or][oc] === player) {
+                        cap.push({ r: ar, c: ac, piece: opp });
+                        G.board[ar][ac] = null;
+                        G.onBoard[opp]--;
+                        G.captured[player]++;
+                    }
+                }
+            }
+            return cap;
+        }
+
+        function checkEnd() {
+            if (G.phase !== 'moving') return;
+            var opp = G.turn === 'player1' ? 'player2' : 'player1';
+            var curr = G.turn;
+            if (G.onBoard[opp] === 0) { endGame(curr === 'player1' ? 'player1' : opp); return; }
+            if (!hasAnyMove(opp)) { endGame(opp === 'player1' ? 'player2' : 'player1'); return; }
+            if (G.movesWithoutCapture >= 20 && !hasAnyCapture(curr) && !hasAnyCapture(opp)) { endGame(null); }
+        }
+
+        function hasAnyMove(player) {
+            for (var r = 0; r < 5; r++)
+                for (var c = 0; c < 5; c++)
+                    if (G.board[r][c] === player && getMoves(r, c).length > 0) return true;
+            return false;
+        }
+
+        function hasAnyCapture(player) {
+            for (var r = 0; r < 5; r++) {
+                for (var c = 0; c < 5; c++) {
+                    if (G.board[r][c] === player) {
+                        var moves = getMoves(r, c);
+                        for (var i = 0; i < moves.length; i++) {
+                            var orig = G.board[moves[i].r][moves[i].c];
+                            G.board[moves[i].r][moves[i].c] = player;
+                            G.board[r][c] = null;
+                            var caps = checkCap(moves[i].r, moves[i].c);
+                            G.board[r][c] = player;
+                            G.board[moves[i].r][moves[i].c] = orig;
+                            if (caps.length > 0) return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        function endGame(winner) {
+            G.over = true;
+            clearInterval(G.timerInterval);
+            endTurnBtn.style.display = 'none';
+            if (winner === null) {
+                G.winner = null;
+                msgEl.textContent = '🤝 تعادل!';
+                toast('🤝 تعادل!');
+            } else {
+                G.winner = winner;
+                var name = winner === 'player1' ? 'اللاعب الأول' : 'اللاعب التاني';
+                msgEl.textContent = '🏆 فزت يا ' + name + '! 🏆';
+                toast('🏆 فزت يا زول!');
+                Sound.win();
+            }
+        }
+
+        function undo() {
+            if (G.over || G.history.length === 0) return;
+            var last = G.history.pop();
+            if (last.ph === 'place') {
+                G.board[last.r][last.c] = null;
+                G.toPlace[last.p]++;
+                G.onBoard[last.p]--;
+                G.turn = last.p;
+                G.placeCount--;
+                if (G.placeCount < 0) G.placeCount = 1;
+            } else {
+                G.board[last.from.r][last.from.c] = last.p;
+                G.board[last.to.r][last.to.c] = null;
+                G.turn = last.p;
+                if (last.cap && last.cap.length > 0) {
+                    for (var i = 0; i < last.cap.length; i++) {
+                        var cp = last.cap[i];
+                        G.board[cp.r][cp.c] = cp.piece;
+                        G.onBoard[cp.piece]++;
+                        G.captured[last.p]--;
+                    }
+                }
+            }
+            G.sel = null;
+            G.moves = [];
+            G.justCaptured = false;
+            undoBtn.disabled = G.history.length === 0;
+            updateUI();
+            render();
+        }
+
+        function updateUI() {
+            phaseDisp.textContent = G.phase === 'placing' ? 'مرحلة الرص' : 'مرحلة التحريك';
+            if (!G.over) {
+                var pName = G.turn === 'player1' ? 'اللاعب الأول' : 'اللاعب التاني';
+                turnDisp.textContent = 'دورك يا ' + pName;
+            }
+            if (G.phase === 'placing') {
+                p1Pieces.textContent = G.toPlace.player1;
+                p2Pieces.textContent = G.toPlace.player2;
+            } else {
+                p1Pieces.textContent = G.onBoard.player1;
+                p2Pieces.textContent = G.onBoard.player2;
+            }
+            cap1El.textContent = G.captured.player1;
+            cap2El.textContent = G.captured.player2;
+            moveCountEl.textContent = G.totalMoves;
+            p1Info.classList.remove('active');
+            p2Info.classList.remove('active');
+            if (!G.over) {
+                if (G.turn === 'player1') p1Info.classList.add('active');
+                else p2Info.classList.add('active');
+            }
+        }
+
+        restartBtn.addEventListener('click', function() { init(); });
+        undoBtn.addEventListener('click', function() { undo(); });
+        endTurnBtn.addEventListener('click', function() { endTurn(); });
+        init();
+    </script>
+</body>
+</html>
